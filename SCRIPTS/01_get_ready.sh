@@ -13,7 +13,8 @@ clone_repo() {
 }
 
 # 定义一些变量，存储仓库地址和分支名
-latest_release="$(curl -s https://github.com/openwrt/openwrt/tags | grep -Eo "v[0-9\.]+\-*r*c*[0-9]*.tar.gz" | sed -n '/[2-9][5-9]/p' | sed -n 1p | sed 's/.tar.gz//g')"
+latest_release=v25.12.6
+release_commit=64900e756efa667774214f9c6b17c113222e01f7
 immortalwrt_repo="https://github.com/immortalwrt/immortalwrt.git"
 immortalwrt_pkg_repo="https://github.com/immortalwrt/packages.git"
 immortalwrt_luci_repo="https://github.com/immortalwrt/luci.git"
@@ -63,6 +64,8 @@ clone_repo $dockerman_repo master dockerman &
 clone_repo $docker_lib_repo master docker_lib &
 # 等待所有后台任务完成
 wait
+# Fail before mixing package trees if the selected official base was not cloned.
+[[ "$(git -C openwrt rev-parse HEAD)" == "$release_commit" ]] || exit 1
 
 # 进行一些处理
 cp -rf openwrt_snap/include/package-pack.mk /tmp/package-pack.mk.bak

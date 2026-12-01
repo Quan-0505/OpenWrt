@@ -16,6 +16,10 @@ on:
         required: false
         type: boolean
         default: true
+      publish_release:
+        required: false
+        type: boolean
+        default: true  # Existing per-device callers keep publishing.
 
   workflow_dispatch:
     inputs:
@@ -30,10 +34,15 @@ on:
         type: boolean
         default: false
       build_firmware:
-        description: "Build and publish firmware"
+        description: "Build firmware and upload Actions artifacts"
         required: false
         type: boolean
         default: true
+      publish_release:
+        description: "Also publish new assets to Releases (never replace old files)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -75,7 +84,6 @@ jobs:
     env: # default values, will be overridden later
       seed: dummy
       artifact_prefix: dummy
-      sha_match: dummy
       ext4_zip: dummy
       sfs_zip: dummy
       sysupgrade_glob: dummy
@@ -111,9 +119,6 @@ jobs:
           # artifact_prefix rule
           artifact_prefix="${{ matrix.name }}-OpenWrt"
 
-          # sha_match rule
-          sha_match="$name_lower"
-
           # ext4_zip/sfs_zip rule
           if [ "$name_lower" = "x86" ]; then
             ext4_zip='*ext4-combined*'
@@ -135,7 +140,6 @@ jobs:
           cat <<EOF | tee -a $GITHUB_ENV
           seed=$seed
           artifact_prefix=$artifact_prefix
-          sha_match=$sha_match
           ext4_zip=$ext4_zip
           sfs_zip=$sfs_zip
           sysupgrade_glob=$sysupgrade_glob
@@ -319,7 +323,8 @@ jobs:
             TARGET_DEVICE_ARCH="$TARGET_DEVICE_ARCH-${{ matrix.arch_suffix }}"
           fi
           echo "TARGET_DEVICE_ARCH=$TARGET_DEVICE_ARCH" >> $GITHUB_ENV
-          latest_release="$(curl -s https://github.com/openwrt/openwrt/tags | grep -Eo "v[0-9\.]+\-*r*c*[0-9]*.tar.gz" | sed -n '/[2-9][5-9]/p' | sed -n 1p | sed 's/.tar.gz//g' | sed 's/v//g')"
+          base_tag=$(git describe --tags --exact-match --match 'v25.12.*' HEAD)
+          latest_release=${base_tag#v}
           echo "latest_release=${latest_release}" >> $GITHUB_ENV
 
           echo "Package folder ${{ env.openwrt_source_name }}"
@@ -532,66 +537,39 @@ jobs:
             esac
           done
           ls -Ahl
-          sha256sum openwrt*${{ env.sha_match }}* | tee ${{ env.artifact_prefix }}-$(date +%Y-%m-%d)-${{ env.latest_release }}.sha256sum
-          zip ${{ env.artifact_prefix }}-$(date +%Y-%m-%d)-${{ env.latest_release }}-ext4.zip ${{ env.ext4_zip }}
-          zip ${{ env.artifact_prefix }}-$(date +%Y-%m-%d)-${{ env.latest_release }}-sfs.zip ${{ env.sfs_zip }}
-          ls -Ahl
+          prefix="${{ env.artifact_prefix }}-$(date -u +%Y-%m-%d)-$LATEST_RELEASE"
+          zip "$prefix-ext4.zip" ${{ env.ext4_zip }}
+          zip "$prefix-sfs.zip" ${{ env.sfs_zip }}
+          unzip -tq "$prefix-ext4.zip"
+          unzip -tq "$prefix-sfs.zip"
+          sha256sum "$prefix-ext4.zip" "$prefix-sfs.zip" > "$prefix-SHA256SUMS"
+          sha256sum -c "$prefix-SHA256SUMS"
 
-      - name: Upload firmware artifacts (safety net)
+      - name: Upload firmware artifacts
+        if: inputs.build_firmware
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.artifact_prefix }}-firmware
-          path: ./artifact/*.zip
+          path: |
+            ./artifact/*.zip
+            ./artifact/*-SHA256SUMS
+          if-no-files-found: error
           retention-days: 7
 
-      - name: Clean stale release assets (this device)
-        if: inputs.build_firmware
-        env:
-          PREFIX: ${{ env.artifact_prefix }}
-          TAG: ${{ env.latest_release }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'PYEOF'
-          import json, os, urllib.request
-          repo = os.environ['GITHUB_REPOSITORY']
-          tok = os.environ['GITHUB_TOKEN']
-          prefix = os.environ['PREFIX']
-          tag = os.environ['TAG']
-          def api(path, method='GET'):
-              r = urllib.request.Request('https://api.github.com/repos/' + repo + path, method=method,
-                  headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json',
-                           'User-Agent': 'dsh'})
-              with urllib.request.urlopen(r, timeout=60) as resp:
-                  raw = resp.read()
-                  return json.loads(raw) if raw else None
-          rel = api('/releases/tags/' + tag)
-          if not rel:
-              print('release not found, nothing to clean'); raise SystemExit(0)
-          for a in rel['assets']:
-              n = a['name']
-              if n.startswith(prefix + '-') and n.endswith('.zip'):
-                  print('deleting stale asset', n)
-                  api('/releases/assets/%d' % a['id'], method='DELETE')
-          PYEOF
-
-      - name: Publish firmware to the release
-        if: inputs.build_firmware
-        id: create_release
-        # 不再用第三方 release action：它在 token 权限受限时会 403 并中断整个构建。
-        # 这里失败也不判为构建失败（artifact 已上传，可由运维脚本补发）。
-        continue-on-error: true
+      - name: Publish new firmware assets without replacing previous builds
+        if: inputs.build_firmware && inputs.publish_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ env.latest_release }}
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" \
-              --title "OpenWrt $TAG firmware + plugins" \
-              --notes "CI publishes every device firmware (ext4 / sfs) plus the footstrap theme packages (apk / ipk) in this single release." || true
+            # Parallel device jobs can race to create the same release.
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+              --title "OpenWrt $TAG firmware" --notes "Device firmware with ZIP checksums." ||
+              gh release view "$TAG" >/dev/null
           fi
-          gh release upload "$TAG" ./artifact/*.zip --clobber
-          gh release view "$TAG" --json assets --jq '.assets[].name'
+          gh release upload "$TAG" ./artifact/*.zip ./artifact/*-SHA256SUMS
 
       - name: Print Disk Space After
         run: df -h

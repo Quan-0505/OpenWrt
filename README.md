@@ -124,7 +124,8 @@ apk add some-package                             # 来自配置好的源
 | 参数 | 用途 |
 |---|---|
 | `targets` | 逗号分隔机型，如 `R2S,R4S,X86`；留空构建全部 |
-| `build_firmware` | 编译并发布固件 |
+| `build_firmware` | 编译固件并上传到本次 Actions 运行的 Artifacts，含 ZIP 及 SHA-256 校验文件 |
+| `publish_release` | 同时发布到 Releases；直接运行 Matrix 时默认关闭，不覆盖旧文件 |
 | `upload_source` | 上传编译前源码归档，便于核查配置 |
 
 主题包（theme / zh_Hans）由独立的 `build-footstrap-ipk` / `build-footstrap-apk` 流程构建发布，与固件构建解耦。

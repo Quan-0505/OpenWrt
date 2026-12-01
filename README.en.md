@@ -124,7 +124,8 @@ Run **OpenWrt-Matrix** and fill in the fields as needed:
 | Parameter | Purpose |
 |---|---|
 | `targets` | Comma-separated devices, such as `R2S,R4S,X86`; leave empty to build all |
-| `build_firmware` | Build and release the firmware |
+| `build_firmware` | Build firmware and upload ZIPs and SHA-256 checksums to the run’s artifacts |
+| `publish_release` | Also publish to Releases; off by default for direct matrix runs, never overwrites old files |
 | `upload_source` | Upload the pre-build source archive to make configuration review easier |
 
 The theme packages (theme / zh_Hans) are built and released by the separate `build-footstrap-ipk` / `build-footstrap-apk` pipelines, decoupled from the firmware build.
