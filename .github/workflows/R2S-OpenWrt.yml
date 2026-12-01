@@ -34,6 +34,8 @@ jobs:
       targets: "R2S"
       upload_source: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_source }}
       build_firmware: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_firmware) || github.event_name != 'workflow_dispatch' }}
+    secrets:
+      APPDPI_SOURCE_TOKEN: ${{ secrets.APPDPI_SOURCE_TOKEN }}
 
   sync_badge:
     if: inputs.badge_status != ''

@@ -3,6 +3,10 @@ name: OpenWrt-Matrix
 
 on:
   workflow_call:
+    secrets:
+      APPDPI_SOURCE_TOKEN:
+        description: "Token with read access to the pinned AppDPI source repository"
+        required: false
     inputs:
       targets:
         required: true
@@ -47,11 +51,30 @@ on:
 permissions:
   contents: write
 
+env:
+  APPDPI_SOURCE_REPOSITORY: SuLingGG/panabit-appdpi
+  APPDPI_SOURCE_REVISION: 27a22fc0237eccbc83febb4077a0b56e1da7526f
+
 jobs:
   setup:
     runs-on: ubuntu-24.04
     if: github.event.repository.owner.id == github.event.sender.id
     steps:
+      - name: Verify access to the pinned AppDPI source
+        env:
+          GH_TOKEN: ${{ secrets.APPDPI_SOURCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::APPDPI_SOURCE_TOKEN is missing. Configure an Actions secret with Contents: read access to the AppDPI source repository.'
+            exit 1
+          fi
+          if ! revision=$(gh api --hostname github.com "repos/$APPDPI_SOURCE_REPOSITORY/commits/$APPDPI_SOURCE_REVISION" --jq '.sha' 2>/dev/null) ||
+              [[ "$revision" != "$APPDPI_SOURCE_REVISION" ]]; then
+            echo '::error::APPDPI_SOURCE_TOKEN cannot read the pinned AppDPI commit. Check token validity and repository access.'
+            exit 1
+          fi
+
       - id: set-matrix
         shell: bash
         run: |
@@ -169,10 +192,10 @@ jobs:
       - name: Checkout application build input
         uses: actions/checkout@v4
         with:
-          repository: SuLingGG/panabit-appdpi
-          ref: 27a22fc0237eccbc83febb4077a0b56e1da7526f
+          repository: ${{ env.APPDPI_SOURCE_REPOSITORY }}
+          ref: ${{ env.APPDPI_SOURCE_REVISION }}
           path: panabit-appdpi-source
-          token: ${{ secrets.APPDPI_SOURCE_TOKEN || github.token }}
+          token: ${{ secrets.APPDPI_SOURCE_TOKEN }}
           persist-credentials: false
 
       - name: Init build dependencies
