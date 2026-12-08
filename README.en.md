@@ -37,18 +37,18 @@ A streamlined firmware based on [QiuSimons/YAOF](https://github.com/QiuSimons/YA
 
 ## 📦 Firmware download
 
-**Latest firmware** · [OpenWrt 25.12.6-20261127](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.6-20261127)
+**Latest firmware** · [OpenWrt 25.12.6-20261208](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.6-20261208)
 
-**Previous release** · [OpenWrt 25.12.6-20261118](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.6-20261118)
+**Previous release** · [OpenWrt 25.12.6-20261127](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.6-20261127)
 
-Built on November 27, 2026 on the local build host for all four targets. Vantage 1.2.1 is the default theme. All eight ZIPs passed image-content, target and SHA-256 checks. Hardware boot and connectivity testing is pending.
+All four targets include source-built Rust daed 3.2.4 and DaedNext Web 3.2.4. Vantage 1.3.2 is the default theme and includes the Chinese translation.
 
 | Device | Platform | ext4 | SquashFS |
 |---|---|---|---|
-| NanoPi R2S | RK3328 / ARM64 | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/R2S-OpenWrt-2026-11-27-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/R2S-OpenWrt-2026-11-27-25.12.6-sfs.zip) |
-| NanoPi R3S | RK3566 / ARM64 | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/R3S-OpenWrt-2026-11-27-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/R3S-OpenWrt-2026-11-27-25.12.6-sfs.zip) |
-| NanoPi R4S | RK3399 / ARM64 | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/R4S-OpenWrt-2026-11-27-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/R4S-OpenWrt-2026-11-27-25.12.6-sfs.zip) |
-| x86_64 | x86_64 / EFI | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/X86-OpenWrt-2026-11-27-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261127/X86-OpenWrt-2026-11-27-25.12.6-sfs.zip) |
+| NanoPi R2S | RK3328 / ARM64 | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/R2S-OpenWrt-2026-12-08-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/R2S-OpenWrt-2026-12-08-25.12.6-sfs.zip) |
+| NanoPi R3S | RK3566 / ARM64 | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/R3S-OpenWrt-2026-12-08-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/R3S-OpenWrt-2026-12-08-25.12.6-sfs.zip) |
+| NanoPi R4S | RK3399 / ARM64 | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/R4S-OpenWrt-2026-12-08-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/R4S-OpenWrt-2026-12-08-25.12.6-sfs.zip) |
+| x86_64 | x86_64 / EFI | [ext4 ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/X86-OpenWrt-2026-12-08-25.12.6-ext4.zip) | [SquashFS ZIP](https://github.com/Quan-0505/OpenWrt/releases/download/25.12.6-20261208/X86-OpenWrt-2026-12-08-25.12.6-sfs.zip) |
 
 ext4 uses a writable root filesystem. SquashFS uses a read-only base with a writable overlay. Each ZIP contains one compressed disk image. NanoPi images end in `sysupgrade.img.gz`, and x86_64 EFI images end in `combined-efi.img.gz`.
 
