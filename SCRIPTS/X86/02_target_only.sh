@@ -2,6 +2,10 @@
 
 #sed -i 's/O2/O2 -march=x86-64-v2/g' include/target.mk
 
+# Mark the FAT boot volume as an EFI System Partition on GPT images.
+sed -i 's/GUID="$(IMG_PART_DISKGUID)")/GUID="$(IMG_PART_DISKGUID)" KERNELPARTTYPE=ef)/' target/linux/x86/image/Makefile
+grep -Fq 'GUID="$(IMG_PART_DISKGUID)" KERNELPARTTYPE=ef' target/linux/x86/image/Makefile || exit 1
+
 # libsodium
 sed -i 's,no-mips16 no-lto,no-mips16,g' feeds/packages/libs/libsodium/Makefile
 
@@ -30,7 +34,8 @@ exit 0
 ' > ./package/base-files/files/etc/rc.local
 
 #Vermagic
-latest_version="$(curl -s https://github.com/openwrt/openwrt/tags | grep -Eo "v[0-9\.]+\-*r*c*[0-9]*.tar.gz" | sed -n '/[2-9][5-9]/p' | sed -n 1p | sed 's/v//g' | sed 's/.tar.gz//g')"
+latest_version="$(git describe --tags --exact-match HEAD)"
+latest_version="${latest_version#v}"
 wget https://downloads.openwrt.org/releases/${latest_version}/targets/x86/64/profiles.json
 jq -r '.linux_kernel.vermagic' profiles.json >.vermagic
 sed -i -e 's/^\(.\).*vermagic$/\1cp $(TOPDIR)\/.vermagic $(LINUX_DIR)\/.vermagic/' include/kernel-defaults.mk

@@ -1,14 +1,14 @@
-# Sourced by build_daenext_r4s.sh; ROOT is the firmware checkout.
+# Sourced by build_daenext.sh with ROOT and arch set.
 # Shell globs also traverse toolchain directories that are symbolic links.
 GCC=
-for candidate in "$ROOT"/openwrt/staging_dir/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc; do
+for candidate in "$ROOT"/openwrt/staging_dir/toolchain-*/bin/"$arch"-openwrt-linux-musl-gcc; do
   if [ -x "$candidate" ]; then
     GCC="$candidate"
     break
   fi
 done
 if [ -z "$GCC" ]; then
-  echo 'DaeNext: no executable aarch64 musl GCC in staging_dir/toolchain-*/bin' >&2
+  echo 'DaeNext: no executable $arch musl GCC in staging_dir/toolchain-*/bin' >&2
   exit 1
 fi
 PREFIX=${GCC%gcc}

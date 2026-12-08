@@ -1,47 +1,45 @@
-# daed (DaedNext, Rust-native) v3.1.1 sticky - prebuilt package for this fork.
-# Payload (usr/, etc/) is unpacked at build time by the firmware workflow from
-# the rust-daed release .apk (Quan-0505/rust-daed, tag v3.1.1-sticky) into
-# prebuilt-data/. No compilation happens here.
-
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=daed
-PKG_VERSION:=3.1.1
+PKG_VERSION:=3.2.4
 PKG_RELEASE:=1
-
-PKG_LICENSE:=AGPL-3.0-only
+PKG_LICENSE:=AGPL-3.0-only MIT
 PKG_MAINTAINER:=Quan-0505
 
 include $(INCLUDE_DIR)/package.mk
 
+# build_daenext.sh strips the ELF and records its hash before packaging.
+RSTRIP:=:
+
 define Package/daed
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=daed (DaedNext Rust-native) transparent proxy v3.1.1 sticky
+  TITLE:=Rust daed with DaedNext Web UI
   URL:=https://github.com/Quan-0505/rust-daed
+  DEPENDS:=+ca-bundle +kmod-veth +kmod-sched-bpf +kmod-sched-core
 endef
 
 define Package/daed/description
-  Rust-native dae/daed product daemon (eBPF transparent proxy, embedded
-  WebUI on :2023, sticky-ip build). Static musl binary; WebUI and geo
-  data bundled. Requires a BTF-enabled kernel.
+  Rust daed built from the pinned v3.2.4 source and patches for OpenWrt musl, with the
+  matching DaedNext frontend. Native eBPF and BoringSSL enabled.
 endef
 
 define Package/daed/conffiles
 /etc/config/daed
+/etc/daed/
 endef
 
-define Package/daed/install
-	$(INSTALL_DIR) $(1)
-	$(CP) $(CURDIR)/prebuilt-data/. $(1)/
-endef
-
-# binary-only package: nothing to prepare, configure or compile
 define Build/Prepare
 endef
 define Build/Configure
 endef
 define Build/Compile
+	test -s $(CURDIR)/source-built/usr/bin/daed
+	test -s $(CURDIR)/source-built/usr/share/daed/web/index.html
+endef
+
+define Package/daed/install
+	$(CP) $(CURDIR)/source-built/. $(1)/
 endef
 
 $(eval $(call BuildPackage,daed))

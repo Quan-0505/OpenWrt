@@ -166,7 +166,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: SuLingGG/panabit-appdpi
-          ref: 27a22fc0237eccbc83febb4077a0b56e1da7526f
+          ref: c0596cacd97ca375de4913cc5429082e8ac074dc
           path: panabit-appdpi-source
           token: ${{ secrets.APPDPI_SOURCE_TOKEN || github.token }}
           persist-credentials: false
@@ -205,81 +205,6 @@ jobs:
           /bin/bash 04_remove_upx.sh
 
 
-      - name: Fetch daed (rust-daed payload, tag fallback v3.2.1/v3.2.0)
-        if: matrix.name != 'R4S'
-        run: |
-          set -e
-          export DEV=$(echo "${{ matrix.name }}" | tr 'A-Z' 'a-z')
-          python3 - <<'PYEOF'
-          import gzip, io, tarfile, os, shutil, urllib.request
-          dev = os.environ['DEV']
-          # v3.1.3 的 release 已被清理（资产 404）。按顺序尝试多个 tag，
-          # 取第一个能拿到 gzip(apk v2) 载荷的；发新版时把最新的放最前面。
-          tags = ['v3.2.1', 'v3.2.0']
-          ver = tags[0].lstrip('v')
-          # v3.1.3 起主资产改名为 rust-daed-<dev>.apk（<dev> 为小写机型）；旧命名
-          # rust-daed_<ver>-<DEV>-v2.apk 在 v3.1.3 里已不完整（R3S 缺失），仅作兜底。
-          # 构建侧要 tar 能解开的 apk v2（gzip）——"-v3" 变体是 ADB 容器，这里用不了。
-          dev_up = {'r2s': 'R2S', 'r3s': 'R3S', 'r4s': 'R4S', 'x86': 'x86_64'}.get(dev, dev.upper())
-          # '-v2.apk' 是 gzip 的 apk v2；不带后缀的是 ADB 容器，构建侧解不开。
-          names = [
-              'rust-daed-%s-v2.apk' % dev,
-              'rust-daed-%s.apk' % dev,
-              'rust-daed_%s-%s-v2.apk' % ('%TAGVER%', dev_up),
-          ]
-          raw = None
-          for tag in tags:
-              for name in names:
-                  name = name.replace('%TAGVER%', tag.lstrip('v'))
-                  url = 'https://github.com/Quan-0505/rust-daed/releases/download/%s/%s' % (tag, name)
-                  print('fetching', url)
-                  try:
-                      with urllib.request.urlopen(url, timeout=300) as resp:
-                          cand = resp.read()
-                  except Exception as e:
-                      print('  fetch failed:', e); continue
-                  if cand[:2] == b'\x1f\x8b':
-                      raw = cand; print('  ok, gzip (apk v2) payload', len(cand), 'bytes'); break
-                  print('  skipped: not an apk v2 gzip payload (magic %s)' % cand[:4].hex())
-              if raw is not None:
-                  break
-          if raw is None:
-              raise SystemExit('no apk v2 payload available for %s in %s' % (dev, tags))
-          tf = tarfile.open(fileobj=io.BytesIO(gzip.decompress(raw)), mode='r:')
-          dst = os.path.join('openwrt', 'package', 'new', 'daed', 'prebuilt-data')
-          if os.path.isdir(dst):
-              shutil.rmtree(dst)
-          for m in tf.getmembers():
-              if m.name.startswith('usr/') or m.name.startswith('etc/'):
-                  if m.isdir():
-                      os.makedirs(os.path.join(dst, m.name), exist_ok=True)
-                  elif m.isfile():
-                      src = tf.extractfile(m)
-                      p = os.path.join(dst, m.name)
-                      os.makedirs(os.path.dirname(p), exist_ok=True)
-                      with open(p, 'wb') as f:
-                          f.write(src.read())
-                      os.chmod(p, 0o755 if m.mode & 0o111 else 0o644)
-          # sanity
-          b = os.path.join(dst, 'usr', 'bin', 'daed')
-          print('payload daed bytes:', os.path.getsize(b))
-          print('payload entries:', sum(len(fs) for _, _, fs in os.walk(dst)))
-          # daemon serves the WebUI from /usr/share/daed/web by default; ship it
-          web_src = os.path.join('PATCH', 'daed-web')
-          web_dst = os.path.join(dst, 'usr', 'share', 'daed', 'web')
-          # v3.1.2 的载荷里已经带了 usr/share/daed/web，直接 copytree 到已存在目录会
-          # 抛 FileExistsError（Linux 同样），因此允许覆盖合并。
-          shutil.copytree(web_src, web_dst, dirs_exist_ok=True)
-          print('web assets copied:', sum(len(fs) for _, _, fs in os.walk(web_dst)))
-          PYEOF
-          ls -lh openwrt/package/new/daed/prebuilt-data/usr/bin/daed
-
-      - name: Select source-built DaeNext package for R4S
-        if: matrix.name == 'R4S'
-        run: |
-          python3 SCRIPTS/test_daenext_toolchain.py
-          cp PATCH/daenext-r4s/Makefile openwrt/package/new/daed/Makefile
-
       - name: QTMDFW4
         working-directory: ${{ github.workspace }}/openwrt
         run: |
@@ -304,11 +229,29 @@ jobs:
         working-directory: ${{ github.workspace }}/openwrt
         run: |
           make defconfig
-          if [ "${{ matrix.name }}" = R4S ]; then
-            grep -q '^CONFIG_KERNEL_DEBUG_INFO_BTF=y$' .config
-            grep -q '^# CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set$' .config
-            grep -q '^CONFIG_PACKAGE_daed=y$' .config
-          fi
+          case "${{ matrix.name }}" in
+            X86) model_packages="autocore-x86 kmod-r8125 kmod-igb" ;;
+            R2S) model_packages="autocore-arm" ;;
+            R3S|R4S) model_packages="autocore-arm kmod-r8168" ;;
+          esac
+          for pkg in $model_packages addition-trans-zh nat6 kmod-shortcut-fe kmod-fast-classifier \
+            zram-swap vmlinux-btf firewall4 kmod-tcp-bbr daed \
+            appdpi appdpi-rulepack appdpi-urlpack appdpi-cdn appdpi-geoip-ip2region-v4 appdpi-geoip-ip2region-v6 \
+            appdpi-geoip-qqwry appdpi-geoip-zxipv6wry luci-app-appdpi luci-i18n-appdpi-zh-cn \
+            luci-theme-vantage luci-i18n-vantage-theme-zh-cn; do
+            if ! grep -Fxq "CONFIG_PACKAGE_$pkg=y" .config; then
+              echo "::error::Package $pkg missing from defconfig for ${{ matrix.name }}"
+              exit 1
+            fi
+          done
+          grep -Fxq 'CONFIG_KERNEL_DEBUG_INFO_BTF=y' .config
+          grep -Fxq '# CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set' .config
+          for pkg in luci-app-daed daed-next luci-app-daed-next kmod-shortcut-fe-cm kmod-shortcut-fe-drv; do
+            if grep -Eq "^CONFIG_PACKAGE_$pkg=[ym]$" .config; then
+              echo "::error::Unexpected package $pkg"
+              exit 1
+            fi
+          done
 
       - name: Get Architecture
         id: getarch
@@ -319,7 +262,8 @@ jobs:
             TARGET_DEVICE_ARCH="$TARGET_DEVICE_ARCH-${{ matrix.arch_suffix }}"
           fi
           echo "TARGET_DEVICE_ARCH=$TARGET_DEVICE_ARCH" >> $GITHUB_ENV
-          latest_release="$(curl -s https://github.com/openwrt/openwrt/tags | grep -Eo "v[0-9\.]+\-*r*c*[0-9]*.tar.gz" | sed -n '/[2-9][5-9]/p' | sed -n 1p | sed 's/.tar.gz//g' | sed 's/v//g')"
+          latest_release="$(git describe --tags --exact-match HEAD)"
+          latest_release="${latest_release#v}"
           echo "latest_release=${latest_release}" >> $GITHUB_ENV
 
           echo "Package folder ${{ env.openwrt_source_name }}"
@@ -360,33 +304,41 @@ jobs:
           make -j$(($(nproc) + 1)) package/network/utils/nftables/refresh V=s
 
       # build_firmware
-      - name: Install Rust for DaeNext R4S
-        if: inputs.build_firmware && matrix.name == 'R4S'
+      - name: Install Rust for DaeNext
+        if: inputs.build_firmware
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-unknown-linux-musl
+          targets: ${{ matrix.name == 'X86' && 'x86_64-unknown-linux-musl' || 'aarch64-unknown-linux-musl' }}
 
-      - name: Install native build dependencies for DaeNext R4S
-        if: inputs.build_firmware && matrix.name == 'R4S'
+      - name: Install Node for DaedNext
+        if: inputs.build_firmware
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+
+      - name: Install native build dependencies for DaeNext
+        if: inputs.build_firmware
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y cmake libclang-dev qemu-user
+          sudo apt-get install -y cmake libclang-dev p7zip-full qemu-user
           rustup toolchain install nightly --profile minimal --component rust-src
           cargo install bpf-linker --version 0.10.3 --locked
-          sudo npm install -g pnpm@10.24.0
+          corepack enable
+          corepack prepare pnpm@10.24.0 --activate
 
-      - name: Build OpenWrt toolchain for DaeNext R4S
-        if: inputs.build_firmware && matrix.name == 'R4S'
+      - name: Build OpenWrt toolchain for DaeNext
+        if: inputs.build_firmware
         run: |
           set -euo pipefail
+          python3 SCRIPTS/test_daenext_toolchain.py
           make -C openwrt -j2 toolchain/install V=s
 
-      - name: Build DaeNext and DaedNext 3.1.0 for R4S
-        if: inputs.build_firmware && matrix.name == 'R4S'
+      - name: Build pinned DaeNext and DaedNext
+        if: inputs.build_firmware
         run: |
           set -euo pipefail
-          bash SCRIPTS/build_daenext_r4s.sh
+          bash SCRIPTS/build_daenext.sh "${{ matrix.name == 'X86' && 'x86_64' || 'aarch64' }}"
 
       - name: Compile Openwrt
         if: inputs.build_firmware
@@ -394,11 +346,8 @@ jobs:
         id: compileopenwrt
         continue-on-error: true
         run: |
-          if [ "${{ matrix.name }}" = R4S ]; then
-            make -j$(($(nproc) + 1))
-          else
-            IGNORE_ERRORS=1 make -j$(($(nproc) + 1))
-          fi
+          make -j$(($(nproc) + 1))
+
       - name: If Error
         if: steps.compileopenwrt.outcome == 'failure'
         working-directory: ${{ github.workspace }}/openwrt
@@ -407,20 +356,28 @@ jobs:
           echo '================================================================'
           make -j1 V=s
 
-      - name: Verify R4S DaeNext image contents and kernel BTF
-        if: inputs.build_firmware && matrix.name == 'R4S'
+      - name: Verify DaeNext image contents and kernel BTF
+        if: inputs.build_firmware
         run: |
           set -euo pipefail
-          root=$(find openwrt/build_dir -type d -name root-rockchip -print -quit)
+          root=$(find openwrt/build_dir -type d -name 'root-*' -path '*/target-*/*' -exec test -x '{}/usr/bin/daed' \; -print -quit)
           test -n "$root"
-          # R4S builds DaeNext from source, so the installed binary must NOT be byte-identical
-          # to the prebuilt payload; assert it is a real aarch64 ELF with the product CLI instead.
-          test -x "$root/usr/bin/daed"
-          file "$root/usr/bin/daed" | grep -q 'ELF 64-bit.*ARM aarch64'
-          test -s "$root/usr/share/daed/source-revisions"
-          qemu-aarch64 "$root/usr/bin/daed" --version | grep 'DaeNext 3.1.0 core=218bdf72'
+          readelf -h "$root/usr/bin/daed"
+          if readelf -l "$root/usr/bin/daed" | grep INTERP; then exit 1; fi
+          run=()
+          if [ "${{ matrix.name }}" != X86 ]; then run=(qemu-aarch64); fi
+          version=$("${run[@]}" "$root/usr/bin/daed" --version)
+          for marker in version=v3.2.4 39f33e56a4009b8dd85252ca09d5f7dcfdfbdd02 3d55a5fedb13119471ed99fd3393bc82c266e510; do
+            grep -Fq "$marker" <<< "$version"
+          done
+          grep -Fxq 'rust_daed=39f33e56a4009b8dd85252ca09d5f7dcfdfbdd02' "$root/usr/share/daed/source-revisions"
+          grep -Fxq 'web_version=3.2.4' "$root/usr/share/daed/source-revisions"
+          (
+            cd "$root"
+            awk '$2 == "usr/bin/daed" {print}' usr/share/daed/source-revisions | sha256sum --check
+          )
+          grep -Fxq 'web=12548f7352a032b806fbcfb3dd33432a62f9fe18' "$root/usr/share/daed/source-revisions"
           test -x "$root/etc/init.d/daed"
-          grep -Fq 'procd_set_param command /usr/bin/daed run -c ' "$root/etc/init.d/daed"
           test -n "$(find "$root/etc/rc.d" -name '*daed' -print -quit)"
           python3 SCRIPTS/verify_daenext_assets.py "$root/usr/share/daed/web"
           # 固件必须带上 daed 数据面（netkit）所需的 fw4 放行规则，否则节点全部拨号失败
@@ -436,7 +393,7 @@ jobs:
           # BTF evidence: scan every candidate vmlinux-ish artifact, print what each really is,
           # and accept the check when a real ELF carries a .BTF section (or a .btf side artifact exists).
           # 注意：必须排除 toolchain 自带的 linux 头文件目录，否则会误选到没有 BTF 配置的那份。
-          kdir=$(find openwrt/build_dir -maxdepth 4 -type d -path '*/linux-rockchip_armv8/linux-6.12.*' -print -quit)
+          kdir=$(find openwrt/build_dir -maxdepth 4 -type d -path '*/linux-*/linux-6.12.*' -print -quit)
           test -n "$kdir"
           echo "kernel dir: $kdir"
           if grep -q '^CONFIG_DEBUG_INFO_BTF=y$' "$kdir/.config"; then
@@ -588,7 +545,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --title "OpenWrt $TAG firmware + plugins" \
-              --notes "CI publishes every device firmware (ext4 / sfs) plus the footstrap theme packages (apk / ipk) in this single release." || true
+              --notes "CI publishes every device firmware (ext4 / sfs) in this single release." || true
           fi
           gh release upload "$TAG" ./artifact/*.zip --clobber
           gh release view "$TAG" --json assets --jq '.assets[].name'

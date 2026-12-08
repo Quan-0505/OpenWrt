@@ -79,8 +79,6 @@ echo '
 CONFIG_NETKIT=y
 CONFIG_IPV6_MULTIPLE_TABLES=y
 ' >>./target/linux/generic/config-${KERNEL_VERSION}
-# wg
-cp -rf ../PATCH/kernel/wg/* ./target/linux/generic/hack-${KERNEL_VERSION}/
 # dont wrongly interpret first-time data
 echo "net.netfilter.nf_conntrack_tcp_max_retrans=5" >>./package/kernel/linux/files/sysctl-nf-conntrack.conf
 # OTHERS
@@ -145,31 +143,13 @@ sed -i 's,@CMDLINE@ noinitrd,noinitrd mitigations=off,g' target/linux/x86/image/
 sed -i 's,@CMDLINE@ noinitrd,noinitrd mitigations=off,g' target/linux/x86/image/grub-pc.cfg
 
 ### ADD PKG 部分 ###
-cp -rf ../OpenWrt-Add ./package/new
-# nft-fullcone is superseded by the Broadcom conntrack-helper implementation.
-rm -rf ./package/new/lede_pkg/fullconenat-nft
-sed -i 's/ +kmod-nft-fullcone//' ./package/new/addition-trans-zh/Makefile
-rm -rf feeds/packages/net/{xray-core,v2ray-core,v2ray-geodata,sing-box,frp,microsocks,shadowsocks-libev,zerotier,daed}
-rm -rf feeds/luci/applications/{luci-app-frps,luci-app-frpc,luci-app-zerotier}
-rm -rf feeds/packages/utils/coremark
-sed -i 's/+@KERNEL_DEBUG_INFO_BTF/+vmlinux-btf/' ./package/new/openwrt-einat-ebpf/Makefile
-rm -rf ./package/new/apps/vmlinux-btf ./package/new/legacy/openwrt_helloworld/vmlinux-btf
+python3 ../SCRIPTS/install_add_packages.py ../OpenWrt-Add ../OpenWrt-Add-base ../lede package/new || exit 1
+# BTF payload used by the DAED eBPF loader.
 git clone https://github.com/QiuSimons/vmlinux-btf ./package/new/vmlinux-btf || exit 1
 # Pahole's detached encoder writes raw BTF without adding a section to the ELF.
 sed -i 's@$(BTF_PAHOLE) -C sk_buff $(PKG_BUILD_DIR)/shadow_btf.o@$(BTF_PAHOLE) -F btf -C sk_buff $(PKG_BUILD_DIR)/vmlinux-btf@' ./package/new/vmlinux-btf/Makefile
-# LUCI 主题 footstrap（VizzleTF/luci-theme-footstrap，锁 commit）+ 自译中文语言包
-git clone -q --depth 1 https://github.com/VizzleTF/luci-theme-footstrap /tmp/luci-theme-footstrap
-git -C /tmp/luci-theme-footstrap fetch -q --depth 1 origin 246337d51889860661bb4662b2c10f88c20d5ccd
-git -C /tmp/luci-theme-footstrap checkout -q FETCH_HEAD
-footstrap=./feeds/luci/themes/luci-theme-footstrap
-rm -rf "$footstrap" ./package/new/luci-theme-footstrap
-cp -rf /tmp/luci-theme-footstrap/luci-theme-footstrap "$footstrap"
-mkdir -p "$footstrap/po/zh_Hans"
-cp -f ../PATCH/theme-footstrap-zh/zh_Hans/footstrap.po "$footstrap/po/zh_Hans/footstrap.po"
-# DAED（DaedNext Rust 内核 sticky 版）：整包替换 OpenWrt-Add 的 Go daed/luci-app-daed
-# 载荷由 workflow 从 Quan-0505/rust-daed v3.1.3 的 rust-daed-<设备>.apk 解包到 package/new/daed/prebuilt-data/
-rm -rf ./package/new/luci-app-daed ./package/new/legacy/luci-app-daed
-rm -rf ./package/new/daed
+# Use the local recipe that packages the source-built daemon and UI.
+rm -rf feeds/packages/net/daed
 cp -rf ../PATCH/daed-pkg/daed ./package/new/daed
 # Kernel features required by daed (DaedNext Rust aya eBPF): veth peer + clsact tc attach + BTF.
 # Append directly to kernel config fragments (seed KERNEL_* symbols did not reach the kernel
@@ -207,11 +187,6 @@ done
 sed -i '/REQUIRE_IMAGE_METADATA/d' target/linux/rockchip/armv8/base-files/lib/upgrade/platform.sh
 wget https://github.com/coolsnowwolf/lede/raw/refs/heads/master/target/linux/rockchip/patches-6.12/991-arm64-dts-rockchip-add-more-cpu-operating-points-for.patch -O target/linux/rockchip/patches-6.12/991.patch
 wget https://github.com/coolsnowwolf/lede/raw/refs/heads/master/target/linux/rockchip/patches-6.12/992-rockchip-rk3399-overclock-to-2.2-1.8-GHz.patch -O target/linux/rockchip/patches-6.12/992.patch
-# 更换 Nodejs 版本
-if [ -d ../OpenWrt-Add/feeds_packages_lang_node-prebuilt ]; then
-  rm -rf ./feeds/packages/lang/node ./package/new/feeds_packages_lang_node-prebuilt
-  cp -rf ../OpenWrt-Add/feeds_packages_lang_node-prebuilt ./feeds/packages/lang/node
-fi
 # 更换 golang 版本
 rm -rf ./feeds/packages/lang/golang
 cp -rf ../openwrt_pkg_ma/lang/golang ./feeds/packages/lang/golang
@@ -221,16 +196,7 @@ pushd feeds/luci
 wget -qO- https://github.com/sbwml/r4s_build_script/raw/refs/heads/master/openwrt/patch/luci/applications/luci-app-package-manager/0001-luci-app-package-manager-support-installing-uploaded.patch | patch -p1
 popd
 # rust
-wget https://github.com/rust-lang/rust/commit/cdae267.patch -O feeds/packages/lang/rust/patches/cdae267.patch
 sed -i 's/--set=llvm\.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/' feeds/packages/lang/rust/Makefile
-# mount cgroupv2
-pushd feeds/packages
-#patch -p1 <../../../PATCH/pkgs/cgroupfs-mount/0001-fix-cgroupfs-mount.patch
-popd
-mkdir -p feeds/packages/utils/cgroupfs-mount/patches
-cp -rf ../PATCH/pkgs/cgroupfs-mount/900-mount-cgroup-v2-hierarchy-to-sys-fs-cgroup-cgroup2.patch ./feeds/packages/utils/cgroupfs-mount/patches/
-cp -rf ../PATCH/pkgs/cgroupfs-mount/901-fix-cgroupfs-umount.patch ./feeds/packages/utils/cgroupfs-mount/patches/
-cp -rf ../PATCH/pkgs/cgroupfs-mount/902-mount-sys-fs-cgroup-systemd-for-docker-systemd-suppo.patch ./feeds/packages/utils/cgroupfs-mount/patches/
 # fstool
 wget -qO - https://github.com/coolsnowwolf/lede/commit/8a4db76.patch | patch -p1
 # Boost 通用即插即用
@@ -258,19 +224,6 @@ popd
 pushd feeds/luci
 patch -p1 <../../../PATCH/pkgs/miniupnpd/luci-upnp-support-force_forwarding-flag.patch
 popd
-# 动态DNS
-sed -i '/boot()/,+2d' feeds/packages/net/ddns-scripts/files/etc/init.d/ddns
-# Docker 容器
-rm -rf ./feeds/luci/applications/luci-app-dockerman
-cp -rf ../dockerman/applications/luci-app-dockerman ./feeds/luci/applications/luci-app-dockerman
-sed -i '/auto_start/d' feeds/luci/applications/luci-app-dockerman/root/etc/uci-defaults/luci-app-dockerman
-pushd feeds/packages
-wget -qO- https://github.com/openwrt/packages/commit/e2e5ee69.patch | patch -p1
-wget -qO- https://github.com/openwrt/packages/pull/20054.patch | patch -p1
-popd
-sed -i '/sysctl.d/d' feeds/packages/utils/dockerd/Makefile
-rm -rf ./feeds/luci/collections/luci-lib-docker
-cp -rf ../docker_lib/collections/luci-lib-docker ./feeds/luci/collections/luci-lib-docker
 # IPv6 兼容助手
 patch -p1 <../PATCH/pkgs/odhcp6c/1002-odhcp6c-support-dhcpv6-hotplug.patch
 # ODHCPD
@@ -278,11 +231,6 @@ rm -rf ./package/network/services/odhcpd
 cp -rf ../openwrt_ma/package/network/services/odhcpd ./package/network/services/odhcpd
 rm -rf ./package/network/ipv6/odhcp6c
 cp -rf ../openwrt_ma/package/network/ipv6/odhcp6c ./package/network/ipv6/odhcp6c
-# watchcat
-echo > ./feeds/packages/utils/watchcat/files/watchcat.config
-# 默认开启 Irqbalance
-#sed -i "s/enabled '0'/enabled '1'/g" feeds/packages/utils/irqbalance/files/irqbalance.config
-
 # 使用 TEO CPU 空闲调度器
 CONFIG_CONTENT='
 CONFIG_CPU_IDLE_GOV_MENU=n
@@ -292,9 +240,6 @@ CONFIG_CPU_IDLE_GOV_TEO=y
 find ./target/linux/ -name "config-${KERNEL_VERSION}" | xargs -I{} sh -c "echo '$CONFIG_CONTENT' | tee -a {} > /dev/null"
 
 ### 最后的收尾工作 ###
-# Lets Fuck
-mkdir -p package/base-files/files/usr/bin
-cp -rf ../OpenWrt-Add/fuck ./package/base-files/files/usr/bin/fuck
 # 生成默认配置及缓存
 rm -rf .config
 sed -i 's,CONFIG_WERROR=y,# CONFIG_WERROR is not set,g' target/linux/generic/config-${KERNEL_VERSION}

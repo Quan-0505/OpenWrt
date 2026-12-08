@@ -27,7 +27,7 @@
 ## ✨ 特性
 
 - 🧩 **应用管理**：集成 DaedNext 管理界面。
-- ⚙️ **内核为 dae 对齐**：内核带 eBPF 所需特性——`CONFIG_VETH`、`NET_SCH_INGRESS`（clsact）、`NET_CLS_ACT`、`NET_CLS_BPF` 与 **BTF（`/sys/kernel/btf/vmlinux`）**，R4S 构建时还会在 CI 内校验 BTF 与 web 资产。
+- ⚙️ **内核为 dae 对齐**：内核带 eBPF 所需特性——`CONFIG_VETH`、`NET_SCH_INGRESS`（clsact）、`NET_CLS_ACT`、`NET_CLS_BPF` 与 **BTF（`/sys/kernel/btf/vmlinux`）**，四机型均在 CI 校验 BTF 与 Web 资产。
 - 🎨 **默认主题**：Vantage，包含中文语言包。
 - ⚡ **YAOF 优化基础**：保留 BBRv3、LRNG、FullCone 及机型相关的 CPU/NIC 调优；Broadcom FullCone 改用 YAOF 当前的 conntrack-helper 补丁组，避免旧 nft-fullcone 与新版 firewall4 补丁冲突。
 - 🧰 **补丁跟随上游**：miniupnpd 的端口转发兼容选项按当前 packages feed 配置更新，避免对上游已包含的初始化脚本重复打补丁。
@@ -41,7 +41,7 @@
 
 **旧版下载** · [OpenWrt 25.12.6-20261118](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.6-20261118)
 
-2026-11-27 在本地构建机完成四机型编译，默认主题更新为 Vantage 1.2.1，并移除 KixDNS 及其管理、统计组件。8 个 ZIP 均通过镜像内容、机型和 SHA-256 校验。实机启动与联网验证待完成。
+2026-11-27 在本地构建机完成四机型编译，默认主题更新为 Vantage 1.2.1。8 个 ZIP 均通过镜像内容、机型和 SHA-256 校验。实机启动与联网验证待完成。
 
 | 设备 | 平台 | ext4 | SquashFS |
 |---|---|---|---|
@@ -102,9 +102,6 @@ apk add some-package                             # 来自配置好的源
 - [rust-daed](https://github.com/Quan-0505/rust-daed)、[daed-kdae](https://github.com/Quan-0505/daed-kdae) 的 release 里，
   规范资产 `*-<device>.apk` **已重打包为 apk v3**，可在 25.12 上直接 `apk add`；旧格式保留为 `*-<device>-v2.apk`。
   本仓库固件本身已内置 daed，正常无需另装（两者共用 `/usr/bin/daed`，只能装一个）。
-- 独立 Footstrap 主题包见 [25.12.5 发布页](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.5)的附件，包括`luci-theme-footstrap-<ver>.apk` + `luci-i18n-footstrap-zh-cn-<ver>.apk`（25.12 / apk v3）、
-  `luci-theme-footstrap_<ver>_all.ipk` + `luci-i18n-footstrap-zh-cn_<ver>_all.ipk`（24.10 / opkg）。
-
 
 <a id="build"></a>
 
@@ -127,8 +124,6 @@ apk add some-package                             # 来自配置好的源
 | `build_firmware` | 编译并发布固件 |
 | `upload_source` | 上传编译前源码归档，便于核查配置 |
 
-主题包（theme / zh_Hans）由独立的 `build-footstrap-ipk` / `build-footstrap-apk` 流程构建发布，与固件构建解耦。
-
 ## 📂 仓库结构
 
 | 路径 | 说明 |
@@ -138,9 +133,8 @@ apk add some-package                             # 来自配置好的源
 | [`PATCH/kernel/`](PATCH/kernel/) | 内核补丁 |
 | [`PATCH/pkgs/`](PATCH/pkgs/) | 软件包补丁 |
 | [`PATCH/files/`](PATCH/files/) | 写入固件的预设文件 |
-| [`PATCH/daed-pkg/`](PATCH/daed-pkg/) | daed 预编译包定义（非 R4S 机型）|
-| [`PATCH/daenext-r4s/`](PATCH/daenext-r4s/) | R4S 的 DaeNext 源码编译包定义 |
-| [`.github/workflows/`](.github/workflows/) | 机型、矩阵、主题与清理流程 |
+| [`PATCH/daed-pkg/`](PATCH/daed-pkg/) | 四机型 DAED 源码构建包定义|
+| [`.github/workflows/`](.github/workflows/) | 机型、矩阵与清理流程 |
 
 <a id="related"></a>
 
@@ -160,4 +154,4 @@ apk add some-package                             # 来自配置好的源
 
 ## 2026-11-02 上游同步
 
-已合并 YAOF `2469d54` 的最新源码。上游新增 ImageBuilder 的 profiles/scripts 保留在仓库中；本定制分支继续使用既有源码编译流程，以保留 DAED 和 R2S/R3S/R4S/X86 四机型的内核及插件配置。新的构建结果以 Actions 的实际校验为准。
+本分支使用源码编译流程构建 R2S、R3S、R4S 和 X86，保留各机型的内核、DAED 和默认主题配置。

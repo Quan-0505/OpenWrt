@@ -1,0 +1,12 @@
+diff --git a/vendor/boring-sys/build/main.rs b/vendor/boring-sys/build/main.rs
+--- a/vendor/boring-sys/build/main.rs
++++ b/vendor/boring-sys/build/main.rs
+@@ -324,6 +324,8 @@
+     configure_linux_arm_cross_compilers(config, &mut boringssl_cmake);
+ 
++    boringssl_cmake.define("BUILD_TESTING", "OFF");
++
+     if let Some(sysroot) = &config.env.sysroot {
+         boringssl_cmake.define("CMAKE_SYSROOT", sysroot);
+     }
+ 

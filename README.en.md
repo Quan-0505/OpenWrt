@@ -27,7 +27,7 @@ A streamlined firmware based on [QiuSimons/YAOF](https://github.com/QiuSimons/YA
 ## ✨ Features
 
 - 🧩 **Application management**: integrated DaedNext web interface.
-- ⚙️ **Kernel aligned with dae**: the kernel carries the features eBPF requires — `CONFIG_VETH`, `NET_SCH_INGRESS` (clsact), `NET_CLS_ACT`, `NET_CLS_BPF` and **BTF (`/sys/kernel/btf/vmlinux`)**; R4S builds additionally verify BTF and the web assets inside CI.
+- ⚙️ **Kernel aligned with dae**: the kernel carries the features eBPF requires — `CONFIG_VETH`, `NET_SCH_INGRESS` (clsact), `NET_CLS_ACT`, `NET_CLS_BPF` and **BTF (`/sys/kernel/btf/vmlinux`)**; CI verifies BTF and the web assets on all four targets.
 - 🎨 **Default theme**: Vantage, including its Chinese translation.
 - ⚡ **YAOF-optimized base**: keeps BBRv3, LRNG, FullCone and device-specific CPU/NIC tuning; Broadcom FullCone now follows YAOF's current conntrack-helper patch set to avoid conflicts between the obsolete nft-fullcone patches and newer firewall4 patches.
 - 🧰 **Upstream-aligned patches**: the miniupnpd port-forwarding option now patches the current packages-feed configuration without reapplying initialization-script changes already present upstream.
@@ -41,7 +41,7 @@ A streamlined firmware based on [QiuSimons/YAOF](https://github.com/QiuSimons/YA
 
 **Previous release** · [OpenWrt 25.12.6-20261118](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.6-20261118)
 
-Built on November 27, 2026 on the local build host for all four targets. Vantage 1.2.1 is the default theme. KixDNS and its management and statistics components have been removed. All eight ZIPs passed image-content, target and SHA-256 checks. Hardware boot and connectivity testing is pending.
+Built on November 27, 2026 on the local build host for all four targets. Vantage 1.2.1 is the default theme. All eight ZIPs passed image-content, target and SHA-256 checks. Hardware boot and connectivity testing is pending.
 
 | Device | Platform | ext4 | SquashFS |
 |---|---|---|---|
@@ -102,9 +102,6 @@ apk add some-package                             # from a configured feed
 - In the releases of [rust-daed](https://github.com/Quan-0505/rust-daed) and [daed-kdae](https://github.com/Quan-0505/daed-kdae),
   the canonical asset `*-<device>.apk` **has been repackaged as apk v3** and can be installed directly with `apk add` on 25.12; the old format is kept as `*-<device>-v2.apk`.
   This repository's firmware already includes daed, so there is normally no need to install it separately (the two share `/usr/bin/daed`, so only one can be installed).
-- Standalone Footstrap packages are available under Assets in the [25.12.5 release](https://github.com/Quan-0505/OpenWrt/releases/tag/25.12.5). It includes `luci-theme-footstrap-<ver>.apk` + `luci-i18n-footstrap-zh-cn-<ver>.apk` (25.12 / apk v3),
-  `luci-theme-footstrap_<ver>_all.ipk` + `luci-i18n-footstrap-zh-cn_<ver>_all.ipk` (24.10 / opkg).
-
 
 <a id="build"></a>
 
@@ -127,8 +124,6 @@ Run **OpenWrt-Matrix** and fill in the fields as needed:
 | `build_firmware` | Build and release the firmware |
 | `upload_source` | Upload the pre-build source archive to make configuration review easier |
 
-The theme packages (theme / zh_Hans) are built and released by the separate `build-footstrap-ipk` / `build-footstrap-apk` pipelines, decoupled from the firmware build.
-
 ## 📂 Repository structure
 
 | Path | Description |
@@ -138,9 +133,8 @@ The theme packages (theme / zh_Hans) are built and released by the separate `bui
 | [`PATCH/kernel/`](PATCH/kernel/) | Kernel patches |
 | [`PATCH/pkgs/`](PATCH/pkgs/) | Package patches |
 | [`PATCH/files/`](PATCH/files/) | Preset files written into the firmware |
-| [`PATCH/daed-pkg/`](PATCH/daed-pkg/) | Prebuilt daed package definitions (non-R4S devices)|
-| [`PATCH/daenext-r4s/`](PATCH/daenext-r4s/) | DaeNext source-built package definitions for R4S |
-| [`.github/workflows/`](.github/workflows/) | Per-device, matrix, theme and cleanup workflows |
+| [`PATCH/daed-pkg/`](PATCH/daed-pkg/) | Source-built DAED package definitions for all four targets|
+| [`.github/workflows/`](.github/workflows/) | Per-device, matrix and cleanup workflows |
 
 <a id="related"></a>
 
