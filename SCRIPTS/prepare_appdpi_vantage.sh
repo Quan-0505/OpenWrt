@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mode=${1:-prepare}
-appdpi_ref=c0596cacd97ca375de4913cc5429082e8ac074dc
+appdpi_ref=563b39e0593db241a96e550f9bb7405893e5fa64
 vantage_ref=c17fd6bc6369f9ba9a4d917eeaf8e1c909ddef78
 if [[ "$mode" == config ]]; then
     for package in appdpi appdpi-rulepack appdpi-urlpack appdpi-cdn appdpi-geoip-ip2region-v4 appdpi-geoip-ip2region-v6 appdpi-geoip-qqwry appdpi-geoip-zxipv6wry luci-app-appdpi luci-i18n-appdpi-zh-cn luci-theme-vantage luci-i18n-vantage-theme-zh-cn; do
@@ -32,6 +32,7 @@ if [[ ! -d "$theme_dir/.git" ]] || [[ "$(git -C "$theme_dir" rev-parse HEAD)" !=
 fi
 # The engine download must match the package definitions and bundled rulepack.
 sed -i "s/^PKG_SOURCE_VERSION:=HEAD\$/PKG_SOURCE_VERSION:=$appdpi_ref/" "$source_dir/openwrt/appdpi/Makefile"
+sed -i "s/^APPDPI_VERSION:=.*/APPDPI_VERSION:=2026.12.16/; s/^APPDPI_RELEASE:=.*/APPDPI_RELEASE:=1001/" "$source_dir/openwrt/appdpi/Makefile"
 # Source builds of OpenWrt 25.12 use the libgcc package name.
 sed -i 's/+libgcc1\>/+libgcc/' "$source_dir/openwrt/appdpi/Makefile"
 test -s "$source_dir/rules/panabit.rulepack"

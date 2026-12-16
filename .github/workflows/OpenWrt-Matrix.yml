@@ -166,7 +166,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: SuLingGG/panabit-appdpi
-          ref: c0596cacd97ca375de4913cc5429082e8ac074dc
+          ref: 563b39e0593db241a96e550f9bb7405893e5fa64
           path: panabit-appdpi-source
           token: ${{ secrets.APPDPI_SOURCE_TOKEN || github.token }}
           persist-credentials: false
