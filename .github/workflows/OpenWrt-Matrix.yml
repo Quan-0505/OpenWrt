@@ -238,7 +238,7 @@ jobs:
             zram-swap vmlinux-btf firewall4 kmod-tcp-bbr daed \
             appdpi appdpi-rulepack appdpi-urlpack appdpi-cdn appdpi-geoip-ip2region-v4 appdpi-geoip-ip2region-v6 \
             appdpi-geoip-qqwry appdpi-geoip-zxipv6wry luci-app-appdpi luci-i18n-appdpi-zh-cn \
-            luci-theme-vantage luci-i18n-vantage-theme-zh-cn; do
+            luci-theme-vantage luci-i18n-vantage-theme-zh-cn vc100 luci-app-vc100 luci-i18n-vc100-zh-cn; do
             if ! grep -Fxq "CONFIG_PACKAGE_$pkg=y" .config; then
               echo "::error::Package $pkg missing from defconfig for ${{ matrix.name }}"
               exit 1
