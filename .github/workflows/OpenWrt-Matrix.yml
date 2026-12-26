@@ -367,19 +367,31 @@ jobs:
           run=()
           if [ "${{ matrix.name }}" != X86 ]; then run=(qemu-aarch64); fi
           version=$("${run[@]}" "$root/usr/bin/daed" --version)
-          for marker in version=v3.2.4 39f33e56a4009b8dd85252ca09d5f7dcfdfbdd02 3d55a5fedb13119471ed99fd3393bc82c266e510; do
+          for marker in version=v3.3.0 d9512df3a05390d3d65d0058ce77b714011fab79 2efc63b9de27810aaa01a5902cfcf1b43bd88beb; do
             grep -Fq "$marker" <<< "$version"
           done
-          grep -Fxq 'rust_daed=39f33e56a4009b8dd85252ca09d5f7dcfdfbdd02' "$root/usr/share/daed/source-revisions"
-          grep -Fxq 'web_version=3.2.4' "$root/usr/share/daed/source-revisions"
+          grep -Fxq 'rust_daed=d9512df3a05390d3d65d0058ce77b714011fab79' "$root/usr/share/daed/source-revisions"
+          grep -Fxq 'web_version=3.3.0' "$root/usr/share/daed/source-revisions"
           (
             cd "$root"
             awk '$2 == "usr/bin/daed" {print}' usr/share/daed/source-revisions | sha256sum --check
           )
-          grep -Fxq 'web=12548f7352a032b806fbcfb3dd33432a62f9fe18' "$root/usr/share/daed/source-revisions"
+          grep -Fxq 'web=4364e351d4550e3989b26efeeea08831e4f4e48a' "$root/usr/share/daed/source-revisions"
           test -x "$root/etc/init.d/daed"
           test -n "$(find "$root/etc/rc.d" -name '*daed' -print -quit)"
           python3 SCRIPTS/verify_daenext_assets.py "$root/usr/share/daed/web"
+          test -s "$root/usr/share/daed/web/embed-luci.css"
+          test -s "$root/usr/share/daed/web/embed-luci.js"
+          grep -Fq 'embed-luci.css' "$root/usr/share/daed/web/index.html"
+          grep -Fq 'embed-luci.js' "$root/usr/share/daed/web/index.html"
+          test -s "$root/usr/share/luci/menu.d/luci-app-daed.json"
+          test -s "$root/usr/share/rpcd/acl.d/luci-app-daed.json"
+          test -s "$root/www/luci-static/resources/view/daed/console.js"
+          test -s "$root/www/luci-static/resources/view/daed/index.js"
+          test ! -e "$root/etc/daed/daed.db"
+          test -s "$root/etc/uci-defaults/91-404-theme.sh"
+          grep -Fq '/www/luci-static/vantage/vantage.css' "$root/etc/uci-defaults/91-404-theme.sh"
+          test -s "$root/www/luci-static/vantage/vantage.css"
           # 固件必须带上 daed 数据面（netkit）所需的 fw4 放行规则，否则节点全部拨号失败
           test -s "$root/usr/share/nftables.d/chain-post/forward/30-daed-netkit.nft"
           test -s "$root/usr/share/nftables.d/chain-post/srcnat/30-daed-netkit.nft"

@@ -4,8 +4,8 @@ trap 'printf "DaeNext build failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >
 
 # Run from the firmware repository root after OpenWrt toolchain/install.
 ROOT=$(pwd)
-DAED_REF=39f33e56a4009b8dd85252ca09d5f7dcfdfbdd02
-DAED_VERSION=3.2.4
+DAED_REF=d9512df3a05390d3d65d0058ce77b714011fab79
+DAED_VERSION=3.3.0
 arch=${1:?Specify aarch64 or x86_64}
 case "$arch" in
   aarch64|x86_64) ;;
@@ -33,15 +33,15 @@ prepared="$OUTPUT_ROOT/rust-daed-$DAED_VERSION"
     trap 'rm -rf -- "$temp"' EXIT
     python3 "$release_repo/scripts/prepare-sources.py" "$temp/ui"
     cmp "$temp/ui/DaeNext/crates/dae-outbound-core/src/sticky.rs" "$release_repo/source/sticky.rs"
-    # Apply the firmware-only musl and cross-compilation fixes after the release patches.
-    for patch in rta-via-musl.patch boringssl-library-only.patch; do
-      git -C "$temp/ui/DaeNext" apply "$ROOT/PATCH/daed-pkg/$patch"
-    done
+    # Upstream DaeNext v3.3.0 already defines RTA_VIA for musl; apply only the cross-compile fix.
+    grep -Fq 'const RTA_VIA: u16 = 18;' "$temp/ui/DaeNext/crates/dae-netutil/src/rtnetlink.rs"
+    git -C "$temp/ui/DaeNext" apply "$ROOT/PATCH/daed-pkg/boringssl-library-only.patch"
     pnpm --dir "$temp/ui" install --frozen-lockfile
     node -e 'const fs = require("node:fs"); const [path, version] = process.argv.slice(1); const p = JSON.parse(fs.readFileSync(path)); p.version = version; fs.writeFileSync(path, JSON.stringify(p, null, 2) + "\n");' \
       "$temp/ui/apps/web/package.json" "$DAED_VERSION"
     pnpm --dir "$temp/ui" --filter daed build
     pnpm --dir "$temp/ui" --filter daed test
+    python3 "$release_repo/scripts/inject-openwrt-embed.py" "$temp/ui/apps/web/dist"
     python3 "$ROOT/SCRIPTS/verify_daenext_assets.py" "$temp/ui/apps/web/dist"
     mkdir "$temp/geo"
     for name in geoip geosite; do
@@ -106,6 +106,7 @@ for revision in "version=v$DAED_VERSION" "$DAED_REF" "$CORE_REF" "$WEB_REF"; do
 done
 
 web_dist="$prepared/ui/apps/web/dist"
+rm -rf "$DEST"
 install -Dm755 "$BIN" "$DEST/usr/bin/daed"
 "${PREFIX}strip" "$DEST/usr/bin/daed"
 install -Dm755 "$ROOT/PATCH/daed-pkg/daed/daed.init" "$DEST/etc/init.d/daed"
@@ -113,6 +114,10 @@ mkdir -p "$DEST/etc/config" "$DEST/etc/daed" "$DEST/usr/share/daed/web"
 printf "config daed 'main'\n\toption enabled '1'\n" > "$DEST/etc/config/daed"
 cp -a "$web_dist/." "$DEST/usr/share/daed/web/"
 cp -p "$prepared/geo/"*.dat "$DEST/usr/share/daed/"
+install -Dm644 "$release_repo/source/luci/menu-luci-app-daed.json" "$DEST/usr/share/luci/menu.d/luci-app-daed.json"
+install -Dm644 "$release_repo/source/luci/acl-luci-app-daed.json" "$DEST/usr/share/rpcd/acl.d/luci-app-daed.json"
+install -Dm644 "$release_repo/source/luci/view-daed-console.js" "$DEST/www/luci-static/resources/view/daed/console.js"
+install -Dm644 "$release_repo/source/luci/view-daed-index.js" "$DEST/www/luci-static/resources/view/daed/index.js"
 python3 "$ROOT/SCRIPTS/verify_daenext_assets.py" "$DEST/usr/share/daed/web"
 printf 'rust_daed=%s\ncore=%s\nweb=%s\nweb_version=%s\ntarget=%s\n' \
   "$DAED_REF" "$CORE_REF" "$WEB_REF" "$DAED_VERSION" "$TARGET" > "$DEST/usr/share/daed/source-revisions"

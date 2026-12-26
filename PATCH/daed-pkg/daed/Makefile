@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=daed
-PKG_VERSION:=3.2.4
+PKG_VERSION:=3.3.0
 PKG_RELEASE:=1
 PKG_LICENSE:=AGPL-3.0-only MIT
 PKG_MAINTAINER:=Quan-0505
@@ -20,8 +20,8 @@ define Package/daed
 endef
 
 define Package/daed/description
-  Rust daed built from the pinned v3.2.4 source and patches for OpenWrt musl, with the
-  matching DaedNext frontend. Native eBPF and BoringSSL enabled.
+  Rust daed built from the pinned v3.3.0 source and patches for OpenWrt musl, with the
+  matching DaedNext frontend and embedded LuCI console. Native eBPF and BoringSSL enabled.
 endef
 
 define Package/daed/conffiles
@@ -36,6 +36,13 @@ endef
 define Build/Compile
 	test -s $(CURDIR)/source-built/usr/bin/daed
 	test -s $(CURDIR)/source-built/usr/share/daed/web/index.html
+	test -s $(CURDIR)/source-built/usr/share/daed/web/embed-luci.css
+	test -s $(CURDIR)/source-built/usr/share/daed/web/embed-luci.js
+	test -s $(CURDIR)/source-built/usr/share/luci/menu.d/luci-app-daed.json
+	test -s $(CURDIR)/source-built/usr/share/rpcd/acl.d/luci-app-daed.json
+	test -s $(CURDIR)/source-built/www/luci-static/resources/view/daed/console.js
+	test -s $(CURDIR)/source-built/www/luci-static/resources/view/daed/index.js
+	test ! -e $(CURDIR)/source-built/etc/daed/daed.db
 endef
 
 define Package/daed/install
